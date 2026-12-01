@@ -1,66 +1,54 @@
 # trellis-workbench vision
 
-`trellis-workbench` is a local image-to-3D asset workflow: choose a reference
-image, generate a mesh with TRELLIS.2 inside ComfyUI, inspect it as a validated
-immutable asset bundle, then import and fit it into an existing Blender project.
-It has three parts: a bridge CLI that submits, follows, reconciles and cancels
-ComfyUI jobs and publishes bundles; a Blender add-on that imports them without
-touching existing data and offers landmark alignment, bone attachment and two
-garment-fitting paths; and a Nix-native ComfyUI runtime on official ROCm or XPU
-PyTorch wheels. It serves artists working on props, accessories, characters and
-garments.
+`trellis-workbench` is a local image-to-3D workflow for props, accessories,
+characters and garments: choose a reference image, generate a mesh with
+TRELLIS.2 in ComfyUI, inspect the validated, immutable asset bundle, then
+import it into an existing Blender project without touching existing data and
+fit it there.
 
 ## Problem
 
-Image-to-3D models produce a plausible mesh and no workflow: a directory of
-outputs with no identity, no validation, no way into a scene, and a GPU stack
-that only works on one vendor. The workbench exists to make generation a step
-rather than a project: a job has durable state, an output is checksummed and
-reviewed before it enters the asset library, and the Blender side fits the
-result to the user's existing rig and landmarks instead of assuming a template.
+Image-to-3D models leave a directory of outputs with no identity, validation, or
+path into a scene, on a GPU stack that only works on one vendor. Jobs here have
+durable state. Checksummed output is reviewed before it enters the asset
+library, and Blender fits it to the user's existing rig and landmarks instead
+of assuming a template.
 
 ## Principles
 
-- **One generation implementation.** Use ComfyUI's native TRELLIS.2 nodes, which
-  are plain PyTorch, instead of HIP/SYCL extension forks. One code path for AMD
-  and Intel; only the torch build differs.
-- **Nix-native on official wheels, never compiled.** nixpkgs ComfyUI is used
-  as-is with its torch stack replaced through `pythonPackagesExtensions`;
-  official pytorch.org wheels are pinned per vendor.
-- **Immutability and validation before import.** Jobs are published as
-  checksummed, validated bundles atomically; the bundle is the contract between
-  generation and Blender.
-- **Each process owns one thing.** ComfyUI owns the queue, model loading and
-  GPU; the CLI owns the journal, submission, reconciliation, cancellation and
-  publication; the add-on makes main-thread scene changes only. The CLI never
-  loads torch, the add-on never touches the network.
+- **One generation path.** AMD and Intel use ComfyUI's native TRELLIS.2 nodes
+  in plain PyTorch, not HIP/SYCL forks. Only the torch build differs.
+- **Nix-native, no torch builds.** Use nixpkgs ComfyUI as-is and replace its
+  torch stack through `pythonPackagesExtensions` with official pytorch.org
+  wheels pinned per vendor.
+- **Bundles are the import contract.** Validate and checksum before publishing
+  atomically.
+- **Separate process responsibilities.** ComfyUI alone queues jobs, loads
+  models and owns the GPU. The CLI owns the SQLite journal, job submission,
+  reconciliation, cancellation and publication, and never loads torch. The
+  add-on changes scenes only on Blender's main thread and never uses the
+  network.
 - **Versioned JSON at every boundary.** Cross-process messages use versioned
-  schemas, never pickled objects. The SQLite journal records jobs while ComfyUI
-  remains the only queue.
-- **Measure on real hardware.** `docs/compatibility.md` records per-reference
-  runs with wall time and, where sampled, peak VRAM on the RX 7900 XTX and Arc
-  A770, and says which rows were not run. Limitations are documented, not
-  smoothed over.
-- **Checks need no models and no GPU.** Unit and contract tests use a fake
-  ComfyUI, plus headless Blender acceptance tests; real-hardware results are
-  recorded separately.
-- **Licences are tracked per artifact.** Code, add-on, models and reference
-  images each have terms in `inventory.json`; the DINOv3 encoder makes the
-  default `strict-foss` profile refuse to generate.
+  JSON schemas, never pickled objects.
+- **Measure on hardware.** `docs/compatibility.md` gives wall time and, where
+  sampled, peak VRAM per reference on RX 7900 XTX and Arc A770, and marks unrun
+  rows. Document limitations.
+- **Test without models or a GPU.** Use fake ComfyUI for unit and contract tests
+  and headless Blender for acceptance tests. Report hardware runs separately.
+- **Track terms per artifact.** `inventory.json` covers code, add-on, models
+  and reference images. The DINOv3 encoder makes the default `strict-foss`
+  profile refuse generation.
 
 ## Scope
 
-- `comfyui-rocm` and `comfyui-xpu` packages with pinned wheels and vendor
-  defaults.
-- The `trellis-workbench` CLI: submit, follow, reconcile, cancel, stage and
-  publish bundles; a `serve-addon` helper for the add-on.
-- The Blender add-on: verified bundle import, landmark alignment, bone
-  attachment for rigid accessories, body-derived and generated-then-fitted
-  garment paths with weight transfer.
-- Mesh validation and reporting (findings are reported, never silently
-  repaired).
-- Documentation: usage, architecture and rejected alternatives, licensing
-  inventory, tested compatibility, and limitations.
+- `comfyui-rocm` and `comfyui-xpu` with pinned wheels and vendor defaults.
+- `trellis-workbench` CLI: submit, follow, reconcile, cancel, stage and publish
+  bundles; `serve-addon` for Blender.
+- Verified import, landmark alignment, bone attachment for rigid accessories,
+  and body-derived or generated-then-fitted garments with weight transfer.
+- Mesh validation reports, never silent repairs.
+- Usage, architecture and rejected alternatives, licensing inventory, tested
+  compatibility and limitations.
 
 ## Non-goals
 
@@ -74,13 +62,11 @@ result to the user's existing rig and landmarks instead of assuming a template.
 
 ## Direction
 
-The recent history is the shape of the work: after the initial workbench and
-pinned-wheel packaging, commits fixed job control and mesh validation on real
-ROCm runs, recorded measured results for the RX 7900 XTX and then the Arc A770,
-and corrected those docs after review. Two XPU follow-ups shipped the Level
-Zero driver and pinned the shipped driver's OpenCL ICD, with one A770 job still
-aborted in remesh for an unknown reason. CI is Simit-generated with grouped Nix
-checks and an Attic prebuild on trunk.
+After the initial workbench and wheel pins, commits fixed job control and mesh
+validation on real ROCm runs. Measured results for RX 7900 XTX, then Arc A770,
+were recorded and corrected after review. Two XPU follow-ups shipped the Level
+Zero driver and pinned its OpenCL ICD; one A770 remesh abort remains unexplained.
+Simit-generated CI runs grouped Nix checks and an Attic prebuild on trunk.
 
 ## Place in the fleet
 

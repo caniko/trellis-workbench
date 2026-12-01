@@ -1,7 +1,7 @@
 # Compatibility and measured results
 
-Everything below was measured on real hardware: atlas on 2026-10-21 (its barrel rows on 2026-11-01),
-the Arc A770 on 2026-11-01. Rows that were not run say so. Measurements are single runs, not averages.
+Single hardware runs, not averages: atlas on 2026-10-21; atlas barrel and Arc A770 on 2026-11-01.
+Untested cases are marked.
 
 ## Tested stack
 
@@ -11,27 +11,27 @@ the Arc A770 on 2026-11-01. Rows that were not run say so. Measurements are sing
 | ComfyUI | 0.37.0 (nixpkgs, this flake's `comfyui-rocm`) |
 | PyTorch | 2.14.1+rocm7.2, official pytorch.org wheels pinned in `nix/wheels/rocm.json` (torch `e378baf9…`, torchvision `dae5573b…`, torchaudio `239f01c8…`, triton-rocm 3.8.0 `bb278907…`) |
 | Python | 3.14.7 |
-| Models | Comfy-Org/TRELLIS.2 and Comfy-Org/BiRefNet at the revisions and sha256 values in `inventory.json` |
+| Models | Comfy-Org/TRELLIS.2 and Comfy-Org/BiRefNet (revisions and sha256s in `inventory.json`) |
 | Blender | 5.2.2 (previews and add-on import) |
 
-ComfyUI ran on loopback with `ROCR_VISIBLE_DEVICES=0` and `HSA_OVERRIDE_GFX_VERSION=11.0.0`. The
-`comfyui-rocm` wrapper sets two defaults, both needed on this card:
+ComfyUI ran on loopback with `ROCR_VISIBLE_DEVICES=0` and `HSA_OVERRIDE_GFX_VERSION=11.0.0`.
+This card needs both `comfyui-rocm` defaults:
 
-- `HIPBLAS_WORKSPACE_CONFIG=:65536:8`. Without it, UV unwrapping fails with
-  `HIPBLAS_STATUS_ALLOC_FAILED` in rocSOLVER's batched getrf.
-- `--reserve-vram 3`. Without it, a standard-profile shoe (seed 7) exhausted VRAM during texture
-  decoding, and ROCm reported a GPU memory access fault that killed ComfyUI. The client marked
-  the job `lost` and submitted nothing twice. With the reserve, the same reference (seed 8) completed.
+- `HIPBLAS_WORKSPACE_CONFIG=:65536:8` prevents UV unwrap failure (`HIPBLAS_STATUS_ALLOC_FAILED`
+  in rocSOLVER's batched getrf).
+- `--reserve-vram 3`. Without it, shoe texture decoding (standard, seed 7) exhausted VRAM.
+  A ROCm GPU memory access fault killed ComfyUI: `lost`, no resubmission. With reserve, the same
+  reference completed (seed 8).
 
 ## Generation runs (atlas, full stage unless noted)
 
-"Peak VRAM" is device-wide usage sampled once per second, including the desktop. ComfyUI caches
-and offloads models opportunistically, so these peaks are upper bounds, not requirements. Wall time
-on the barrel rows runs from job creation to publish or failure.
+Peak VRAM: device-wide samples once per second, desktop included. ComfyUI caches and offloads
+models opportunistically; peaks are upper bounds, not requirements. Barrel timing: job creation
+to publication or failure.
 
 | Reference | Mode | Profile | Seed | Result | Wall time | Peak VRAM |
 |---|---|---|---|---|---|---|
-| viking_wolf_rune_axe (shape stage only; first job after start) | accessory | standard | 7 | published | 60 s | 18.3 GiB |
+| viking_wolf_rune_axe (shape only; first job after startup) | accessory | standard | 7 | published | 60 s | 18.3 GiB |
 | viking_wolf_rune_axe | accessory | standard | 7 | published | 87 s | 18.4 GiB |
 | product_shoe | accessory | low-memory | 7 | published | 175 s | 18.5 GiB |
 | product_shoe (no VRAM reserve) | accessory | standard | 7 | **backend crashed** (memory access fault) | | |
@@ -40,31 +40,29 @@ on the barrel rows runs from job creation to publish or failure.
 | funny_dog | animal | standard | 12 | published | 160 s | 21.3 GiB |
 | clothing_shirt_flat | garment | standard | 13 | published | 122 s | 21.3 GiB |
 | viking_wolf_rune_axe (repeat) | accessory | standard | 14 | published | 82 s | 17.7 GiB |
-| viking_wolf_rune_axe, with 12 GiB held by another process | accessory | low-memory | 33 | published | 105 s | 23.5 GiB (incl. the 12 GiB) |
-| barrel, with llama-swap holding about 9 GB | accessory | standard | 1406856676 | **out of memory** in shape decode, retried automatically | 326 s | not sampled |
-| barrel (the automatic retry, its own job) | accessory | low-memory | 1406856676 | published | 509 s | not sampled |
+| viking_wolf_rune_axe (another process held 12 GiB) | accessory | low-memory | 33 | published | 105 s | 23.5 GiB (includes 12 GiB) |
+| barrel (llama-swap held about 9 GB) | accessory | standard | 1406856676 | **out of memory** in shape decode; automatic retry | 326 s | not sampled |
+| barrel (automatic retry, separate job) | accessory | low-memory | 1406856676 | published | 509 s | not sampled |
 
-Cold and warm timing differ little. The client calls `/free` after every job, so every job
-reloads the models, from the page cache once they have been read once. The first full axe took
-87 s and the repeat 82 s.
+Cold and warm timing differ little (first full axe: 87 s, repeat: 82 s). The client calls `/free`
+after every job, so every job reloads the models from the page cache once read.
 
 ## Generation runs (murph, Arc A770, full stage)
 
-`comfyui-xpu` on murph: 15.5 GiB RAM, Linux 7.2.11-cachyos-lto (read after the runs), and an A770
-that ComfyUI reports as 15.1 GiB. ComfyUI 0.37.0, PyTorch 2.14.1+xpu, Python 3.14.7. Only
-`low-memory` accessory jobs have run here, all from one reference. `standard` and `high` have not
-run, and peak VRAM was not sampled. Wall time runs from job creation to publish or failure.
+Murph, `comfyui-xpu`: ComfyUI 0.37.0, PyTorch 2.14.1+xpu, Python 3.14.7, 15.5 GiB RAM,
+Linux 7.2.11-cachyos-lto (checked afterward), A770 (ComfyUI reports 15.1 GiB).
+Only `low-memory` accessory jobs from one reference; no `standard` or `high` runs or peak VRAM
+samples. Timing: job creation to publication or failure.
 
 | Reference | Backend | Mode | Profile | Seed | Result | Wall time |
 |---|---|---|---|---|---|---|
-| barrel | production `comfyui.service`, before the OpenCL ICD pin | accessory | low-memory | 1123286515 | **failed** in conditioning (`could not create a primitive`), fixed by the pin | 8 s |
+| barrel | production `comfyui.service`, before OpenCL ICD pin | accessory | low-memory | 1123286515 | **failed** in conditioning (`could not create a primitive`); pin fixed it | 8 s |
 | barrel | test ComfyUI | accessory | low-memory | 1010229816 | **backend aborted** in remesh | |
 | barrel | test ComfyUI, scatter-tracing hook loaded | accessory | low-memory | 1606065079 | published | 1045 s |
 | barrel | production `comfyui.service` | accessory | low-memory | 650542645 | published | 788 s |
 
-The abort was `ScatterGatherKernels.cpp:233 Assertion idx_dim >= 0 && idx_dim < index_size_` in
-`remesh_narrow_band_dc`. The cause is unknown. It did not recur in the two later runs, and a
-standalone remesh of a sphere at resolutions 128 to 768 did not reproduce it.
+`remesh_narrow_band_dc` aborted with `ScatterGatherKernels.cpp:233 Assertion idx_dim >= 0 && idx_dim < index_size_`.
+Cause unknown; no repeat in two later runs or standalone sphere remesh (resolutions 128 to 768).
 
 ## Mesh statistics (exported `model.glb`, current validator)
 
@@ -83,41 +81,34 @@ standalone remesh of a sphere at resolutions 128 to 768 did not reproduce it.
 | barrel, A770 test ComfyUI | 66,050 | 99,996 | 11 | 0 | 0 | 47,923 |
 | barrel, A770 production | 68,024 | 99,998 | 8 | 0 | 0 | 28,956 |
 
-All bundles validate as `warning`, never `error`, and face counts stay within the profile
-budgets.
+All bundles: `warning`, never `error`; within profile face budgets.
 
-Visual check: Cycles previews were rendered through the add-on's import path
-(`blender_tools/render_preview.py`).
+Cycles previews used the add-on import path (`blender_tools/render_preview.py`), except as noted.
 
-- **Axe, human and dog** match their references, with textures mapped correctly.
-- **Shirt** came out as a flat, speckled shell, because the flat-lay reference gives a flat-lay
-  mesh. The garment path skips the watertight remesh, which explains the 13k open loops. It is
-  not wearable as-is. Use the body-derived garment path, or a worn/mannequin reference.
-- **Barrel (A770, production)** matches its reference. This one was imported with Blender's glTF
-  importer, not through the add-on.
-- **Flipped UV faces:** TRELLIS's unwrapper mirrors whole charts, and textures still render
-  correctly, so this finding is informational.
+- **Axe, human and dog:** match their references with correctly mapped textures.
+- **Shirt:** flat-lay input yielded a flat, speckled shell. Skipping watertight remeshing explains
+  the 13k open loops. Not wearable as-is; use a body-derived garment or a worn/mannequin reference.
+- **Barrel (A770, production):** matches its reference; Blender glTF import, not add-on import.
+- **Flipped UV faces:** TRELLIS's unwrapper mirrors whole UV charts; textures still render correctly. Informational.
 
 ## Job control
 
 | Test | Result |
 |---|---|
-| Runtime doctor and `trellis-workbench doctor` against the live `/object_info` | pass; all 24 stage/mode/profile combinations validate |
-| Cancel a queued job | `dequeued`. Only that prompt was removed; the running one continued. |
-| Cancel the running job | `interrupted` within 3 s; the backend stayed up and the queue was empty |
-| Duplicate-free reconciliation after a backend crash or restart | jobs are marked `lost`; nothing is resubmitted |
+| Runtime doctor and `trellis-workbench doctor` (live `/object_info`) | both pass; all 24 stage/mode/profile combinations validate |
+| Cancel a queued job | `dequeued`; only that prompt removed, running prompt continued |
+| Cancel the running job | `interrupted` within 3 s; backend stayed up, queue emptied |
+| Reconcile after backend crash or restart | mark `lost`; no resubmission |
 | VRAM pressure: another process holding 12 GiB, standard profile | deferred before submission (`10.7 GiB free, needs 14.0`), exit code 3, nothing queued |
-| VRAM held only by ComfyUI's own cached models | freed with `/free` while idle, then submitted (the first live run exposed this; fixed and unit-tested) |
-| Same pressure, low-memory profile | published (row above) |
-| OOM → low-memory retry | Reproduced on atlas on 2026-11-01: `torch.OutOfMemoryError` in shape decode, retried once at low-memory, published. The retry is off with `--no-oom-fallback` or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1`, which fails as a typed `oom:` (exit code 4). VRAM exhaustion can also surface as a fatal memory access fault (the shoe run above), which kills ComfyUI and is not retried. |
+| VRAM held only by ComfyUI's cache | Idle `/free`, then submit (first live run exposed this; fixed and unit-tested) |
+| Same pressure, low-memory | published (see above) |
+| OOM → low-memory retry | Atlas, 2026-11-01: `torch.OutOfMemoryError` in shape decode; one low-memory retry published. `--no-oom-fallback` or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` gives typed `oom:` (exit code 4), no retry. VRAM exhaustion can also surface as a fatal memory access fault (the shoe run above), which kills ComfyUI without retry. |
 
 ## Profile thresholds
 
-`min_free_vram_gib` is checked against ComfyUI's reported free VRAM before submission.
+Before submission, check `min_free_vram_gib` against ComfyUI's reported free VRAM.
 
-- **low-memory (8 GiB):** completed with 10.7 GiB available, and again in the barrel retry under
-  llama-swap pressure.
-- **standard (14 GiB):** completed with about 21 GiB available. With about 14.8 GiB free, a job
-  passed the check and then ran out of memory in shape decode, so 14 GiB is too low when other
-  processes hold VRAM.
-- **high:** has not been run.
+- **low-memory (8 GiB):** completed with 10.7 GiB free and in the barrel retry under llama-swap pressure.
+- **standard (14 GiB):** completed with about 21 GiB free. At about 14.8 GiB it passed preflight
+  but ran out of memory in shape decode; 14 GiB is too low if other processes hold VRAM.
+- **high:** untested.
