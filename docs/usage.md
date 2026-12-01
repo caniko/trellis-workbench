@@ -2,13 +2,13 @@
 
 ## Backend (GPU host, NixOS)
 
-The backend is ComfyUI 0.37 with its native TRELLIS.2 nodes, running on official prebuilt
-PyTorch wheels; torch is never compiled. In canix it is configured as `canix.trellisWorkbench`
-(`root/modules/services/trellis_workbench.nix`). Elsewhere, use this flake's packages:
-- `packages.x86_64-linux.comfyui-rocm` for AMD;
+Run ComfyUI 0.37's native TRELLIS.2 nodes on official PyTorch wheels; never compile torch.
+In Canix, use `canix.trellisWorkbench` (`root/modules/services/trellis_workbench.nix`).
+Elsewhere, use the flake packages:
+- `packages.x86_64-linux.comfyui-rocm` for AMD.
 - `packages.x86_64-linux.comfyui-xpu` for Intel Arc.
 
-**Upgrading torch.** Wheel versions and hashes are pinned with nix-cache-pin wheel-pins:
+**Upgrading torch.** nix-cache-pin wheel-pins pins wheel versions and hashes:
 
 ```sh
 nix run .#cache-pin-wheel-pins -- --check-current   # pinned / allowed / newest per package
@@ -17,8 +17,8 @@ nix run .#cache-pin-wheel-pins                      # rewrite nix/wheels/{rocm,x
 nix flake check                                     # coverage checks + tests
 ```
 
-**One-time, online model bootstrap.** The fetch units are manual and pinned: repository, revision,
-size and sha256.
+**One-time, online model bootstrap.** Start the manual fetch units (pinned repository, revision,
+size and sha256):
 
 ```sh
 sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
@@ -26,27 +26,26 @@ sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
 
 Everything after this runs offline.
 
-**GPU self-test, using the service's own torch:**
+**GPU self-test with the service's torch:**
 
 ```sh
 sudo -u comfyui trellis-workbench-runtime-doctor
 ```
 
-It reports device nodes, the ROCm/XPU torch build, the device name and architecture, free VRAM, a
-matmul, and the TRELLIS sparse primitives (`index_add`, SDPA) run on the GPU.
+Reports device nodes, ROCm/XPU torch build, GPU name and architecture, free VRAM, and GPU results
+for matmul and TRELLIS sparse primitives (`index_add`, SDPA).
 
 **Exposure.** ComfyUI listens on `127.0.0.1:8188`. wg-home peers use `http://<host wg-home IP>:8190`:
 - atlas: `10.123.0.5:8190`, always on;
 - murph: `10.123.0.6:8190`, starts on the first request and stops after 20 idle minutes. The first
   request therefore waits for startup.
 
-The ComfyUI browser UI is available at the same URL. To run the shipped workflow there, load
-`src/trellis_workbench/workflows/trellis2.api.json`; the frontend accepts API-format files.
+ComfyUI's browser UI is at the same URL and accepts API-format files directly (load
+`src/trellis_workbench/workflows/trellis2.api.json` to run the shipped workflow).
 
 ## Client CLI
 
-Configuration lives in `~/.config/trellis-workbench/config.toml`. The Home Manager module
-`programs.trellis-workbench` writes it.
+Home Manager's `programs.trellis-workbench` writes `~/.config/trellis-workbench/config.toml`.
 
 ```sh
 trellis-workbench doctor                    # config, backend GPU, node schema, models, all workflow combinations
@@ -65,14 +64,13 @@ trellis-workbench bundle inspect <bundle dir>   # verify checksums, print the ma
 trellis-workbench bench --mode accessory --image ref.png --runs 3 --out bench.jsonl
 ```
 
-**Exit codes.** `submit` returns 3 when the backend is *deferred* (not enough free VRAM), 4 when the
-job failed as a typed OOM (its `detail` starts with `oom:`), and 1 on any other failure.
+**`submit` exit codes.** 3: deferred (insufficient free VRAM). 4: typed OOM (`detail` starts with
+`oom:`). 1: other failure.
 
-**OOM behaviour.** By default an out-of-memory failure retries once with the `low-memory` profile; the
-retry is recorded in the journal and the bundle. `--no-oom-fallback`, `no_oom_fallback = true` in
-`config.toml`, or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` in the environment turns that retry off for
-every request, so OOM is a typed `oom:` failure instead of a quality change. Deployment adapters set
-the environment variable.
+**OOM behaviour.** By default, an out-of-memory failure retries once with the `low-memory` profile,
+recording the retry in the journal and bundle. Disable retries with `--no-oom-fallback`,
+`no_oom_fallback = true` in `config.toml`, or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1`. Any OOM then
+fails as typed `oom:` without lowering quality. Deployment adapters set the environment variable.
 
 **`--profile`**
 
@@ -92,10 +90,9 @@ the environment variable.
 | `animal` | Remeshed |
 
 **Preprocessing**
-- An explicit `--mask` wins. A white region is the subject (red channel).
-- Otherwise an RGBA reference keeps its own alpha.
-- Otherwise BiRefNet removes the background.
-- The processed crop is stored in the bundle as `input/processed.png`.
+- The client uses `--mask` (white in the red channel marks the subject), else RGBA alpha,
+  else BiRefNet background removal.
+- The bundle stores the crop as `input/processed.png`.
 
 **Bundles** are written to `<asset_root>/<asset_id>/rNNNN/`:
 - `manifest.json`;
@@ -110,33 +107,31 @@ A revision is never overwritten; a new generation for the same `--asset-id` beco
 
 ## Blender add-on
 
-1. In Preferences → Add-ons, enable **TRELLIS Workbench** once. The Home Manager module exposes it
-   as a system extension; it lives in the *System* repository.
+1. Enable **TRELLIS Workbench** once in Preferences → Add-ons. Home Manager exposes it as an
+   extension in Blender's *System* repository.
 2. Open the sidebar (N) → **TRELLIS**.
 
-**Generate.** Pick a reference (and optionally a mask), a mode, a quality and a backend, then press
-*Generate*. Progress comes from the helper process; use *Refresh* to list jobs and bundles.
+**Generate.** Choose reference, optional mask, mode, quality and backend. Press *Generate*;
+the helper reports progress. *Refresh* lists jobs and bundles.
 
-**Import.** Click a bundle (or choose a folder) to import it into a new collection
-`TW <name> <id> rNNNN`. Nothing existing is replaced. Use *Set real-world height*: generated assets
-have no trustworthy scale.
+**Import.** Click a bundle or choose a folder to import it into a new collection
+`TW <name> <id> rNNNN`; nothing existing is replaced. Use *Set real-world height*; generated scale
+is unreliable.
 
 **Rigid accessory**
 1. Press *Add landmark pairs*, then place `TW_A1..3` on the accessory and `TW_T1..3` on the target.
 2. *Align by landmarks*.
-3. Select the target, then the accessory, set *Bone* (or leave it empty for object parenting), and
-   *Attach*.
+3. Select target, then accessory. Set *Bone* (empty for object parenting), then *Attach*.
 
 **Garment from the body (preferred for animation)**
-1. In Edit Mode, select the body faces the garment should cover.
-2. *Garment from selected body faces*. Adjust the *Clearance* (Displace) and *Thickness* (Solidify)
-   modifiers.
+1. In Edit Mode, select body faces to cover.
+2. *Garment from selected body faces*. Adjust *Clearance* (Displace) and *Thickness* (Solidify).
 
 **Generated garment**
-1. Import, set its height, align it with landmarks.
-2. Select the body, then the garment, and *Fit generated garment*. This writes a rest-pose fitted
-   copy, and loose regions beyond *Fit distance* stay untouched.
+1. Import, set height, align with landmarks.
+2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy preserves
+   loose regions beyond *Fit distance*.
 3. *Transfer weights from body*, then *Check penetration (poses)*.
 
-**Status label.** `static` and `retopology-needed` come from what was actually done. Only an artist
+**Status label.** `static` and `retopology-needed` reflect the operations performed. Only an artist
 sets `tw_deformation_validated` after checking deformation.
