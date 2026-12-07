@@ -173,7 +173,9 @@ is unreliable, so run *Set real-world height* after activating the imported mesh
 **Rigid accessory**
 1. Press *Add landmark pairs*, then place `TW_A1..3` on the accessory and `TW_T1..3` on the target.
 2. Reselect the accessory mesh and make it active (placing empties can leave an empty active, which would move the empty instead of the mesh). Turn off *Allow uniform scale* (enabled by default) if you already calibrated real-world height and want to preserve that scale, then run *Align by landmarks*.
-3. Select target, then accessory. Set *Bone* (empty for object parenting), then *Attach*.
+3. Select target, then accessory. Set *Bone* (empty for object parenting), then *Attach to target*.
+
+Both garment paths require a body mesh with an Armature modifier targeting its rig. Weight transfer also requires vertex groups named after the rig's deform bones.
 
 **Garment from the body (preferred for animation)**
 1. In Edit Mode, select body faces to cover.
