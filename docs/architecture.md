@@ -149,7 +149,10 @@ to the selected stage before submitting.
   with the explicit `low-memory` profile (int8_convrot, 1024/1024 textures, smaller face budget)
   and records the retry; a second OOM fails. The retry defaults back to the `full` stage and can
   reuse image alpha despite `--ignore-alpha` (use `--no-oom-fallback` when those settings must be
-  preserved). A backend crash without prompt history becomes `lost` rather than retrying.
+  preserved). A backend crash without prompt history does not retry: while the backend is
+  unreachable, following can fail without updating the journal, and reconciliation marks the job
+  `lost` only once the backend responds and the prompt is absent from both queue and history (rerun
+  `trellis-workbench status <job> --reconcile` after recovery).
 - `--no-oom-fallback` disables fallback on the submitted request. When following or resuming a
   saved job, the follower uses the config loaded at startup (`no_oom_fallback = true`) and checks
   that config and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` at OOM time, overriding the saved request.

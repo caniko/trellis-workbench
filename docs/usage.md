@@ -61,6 +61,11 @@ bindings are not applied by importing the JSON).
 ## Client CLI
 
 Home Manager's `programs.trellis-workbench` writes `~/.config/trellis-workbench/config.toml`.
+Standalone Home Manager installs default to an empty backend map, so configure a
+backend (for a same-host standalone install, set
+`programs.trellis-workbench.backends.local = "http://127.0.0.1:8188"` and
+`programs.trellis-workbench.defaultBackend = "local"`, or point to the reachable
+proxy URL where applicable).
 Before generating, accept the DINOv3 license, enable it on the NixOS host
 (`canix.trellisWorkbench.acceptedLicenses` containing `"dinov3"` in Canix, or
 `services.trellisWorkbench.acceptDinov3License = true` in the standalone
@@ -91,7 +96,10 @@ trellis-workbench bench --mode accessory --image ref.png --runs 3 --out bench.js
 
 **OOM behaviour.** By default, a recognized out-of-memory failure on a profile other than
 `low-memory` retries once with the `low-memory` profile, recording the retry in the journal and
-bundle (a backend crash without prompt history becomes `lost` rather than retrying). The retry
+bundle (a backend crash without prompt history does not retry; while the backend is unreachable,
+following can fail without updating the journal, and reconciliation marks the job `lost` only once
+the backend responds and the prompt is absent from both queue and history—rerun
+`trellis-workbench status <job> --reconcile` after recovery). The retry
 also defaults back to `--stage full` and can reuse image alpha even if the initial submission set
 `--ignore-alpha`; pass `--no-oom-fallback` when those settings must be preserved. Passing
 `--no-oom-fallback` disables fallback for that submitted request; when following a saved job, the
@@ -162,7 +170,8 @@ is unreliable.
 2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy (`… Fitted`)
    preserves loose regions beyond *Fit distance* but is not automatically selected.
 3. Deselect the original garment, select the body, and make the `… Fitted` copy active; then run
-   *Transfer weights from body* and *Check penetration (poses)*.
+   *Transfer weights from body* and *Check penetration (poses)*. Skip *Check penetration (poses)*
+   if any bone uses axis-angle rotation; the check does not restore those rotations.
 
 **Status label.** `static` and `retopology-needed` reflect the operations performed. Only an artist
 sets `tw_deformation_validated` after checking deformation.
