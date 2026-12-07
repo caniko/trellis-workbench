@@ -23,7 +23,7 @@ No third-party source code is copied into this repository.
 
 | Component | Version / pin | License | Notes |
 |---|---|---|---|
-| ComfyUI | 0.37.0 (nixpkgs) | GPL-3.0-only | Used as a separate network service. It contains the native TRELLIS.2 reimplementation. |
+| ComfyUI | 0.44.0 (nixpkgs) | GPL-3.0-only | Used as a separate network service. It contains the native TRELLIS.2 reimplementation. |
 | TRELLIS.2 reference code | microsoft/TRELLIS.2 | MIT | The architecture behind the native nodes. |
 | PyTorch ROCm wheels | torch 2.14.1+rocm7.2, torchvision 0.29.1+rocm7.2, torchaudio 2.11.0+rocm7.2, triton-rocm 3.8.0 (sha256 pinned in `nix/wheels/rocm.json`) | BSD-3-Clause; MIT (triton) | Official pytorch.org binaries. |
 | ROCm 7.2 user space bundled in the torch ROCm wheel | as shipped by pytorch.org (HIP runtime, rocBLAS, hipBLASLt, MIOpen, …) | MIT / NCSA / Apache-2.0 (per component) | Redistributed by PyTorch inside the wheel. The host's `amdgpu` kernel driver is used. |

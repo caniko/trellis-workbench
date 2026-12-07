@@ -12,8 +12,8 @@
   "software": [
     {
       "name": "ComfyUI",
-      "version": "0.37.0",
-      "source": "nixpkgs comfyui (Comfy-Org/ComfyUI tag v0.37.0)",
+      "version": "0.44.0",
+      "source": "nixpkgs comfyui (Comfy-Org/ComfyUI tag v0.44.0)",
       "license": "GPL-3.0-only",
       "role": "generation service (separate process)"
     },
