@@ -45,8 +45,8 @@ point-in-triangle rasterization and a torch BVH).
 
 ## Decision 2 — Nix-native runtime on official prebuilt torch, never compiled
 
-Use nixpkgs' `comfyui` (currently 0.44.0) as-is. Replace only torch's stack with official pytorch.org wheels
-via `pythonPackagesExtensions` so nixpkgs' `torch.override` still composes.
+Use nixpkgs' `comfyui` (currently 0.44.0) as-is, and supply the pinned torch
+stack from official pytorch.org wheels via `pythonPackagesExtensions`.
 
 | Variant | Host | Wheels |
 |---|---|---|

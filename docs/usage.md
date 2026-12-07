@@ -22,21 +22,23 @@ nix flake check                                     # coverage checks + tests
 **One-time, online model bootstrap.** Before fetching DINOv3, accept its license
 and enable it on the host: include `"dinov3"` in
 `canix.trellisWorkbench.acceptedLicenses` (Canix) or set
-`services.trellisWorkbench.acceptDinov3License = true` (standalone module). On
-hosts where a fetch provider consuming `services.modelFetch.jobs` is enabled
-(the standalone `nixosModules.trellis-workbench` supplies job specs via
-`services.modelFetch.jobs`, not systemd units), start the provider's generated
-manual fetch units (pinned repository, revision, size and sha256; on Canix
-hosts those units are):
+`services.trellisWorkbench.acceptDinov3License = true` (standalone module).
+
+On Canix hosts (which disable `services.trellisWorkbench.modelFetch.enable` and
+pass `resolvedModelPins` to `services.infernix.modelFetch.jobs`), start the
+generated manual fetch units (pinned repository, revision, size and sha256):
 
 ```sh
 sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
 ```
 
 Everything after this runs offline. `services.trellisWorkbench.resolvedModelPins`
-is read-only data: on standalone NixOS hosts, enable `modelFetch.enable` with a
-fetch provider that consumes `services.modelFetch.jobs` and start its generated
-units, or provision those pinned files under `modelsDir` yourself.
+is read-only data: on standalone NixOS hosts, the standalone
+`nixosModules.trellis-workbench` supplies job specs via
+`services.modelFetch.jobs`, not systemd units—either enable
+`services.trellisWorkbench.modelFetch.enable` with a fetch provider consuming
+`services.modelFetch.jobs` and start that provider's generated unit names, or
+provision those pinned files under `modelsDir` yourself.
 
 **GPU self-test with the service's torch:**
 
