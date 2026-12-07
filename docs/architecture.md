@@ -148,7 +148,9 @@ to the selected stage before submitting.
 - `--no-oom-fallback` disables fallback on the submitted request. When following or resuming a
   saved job, the follower uses the config loaded at startup (`no_oom_fallback = true`) and checks
   that config and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` at OOM time, overriding the saved request.
-  Any recognized OOM with no retry (including on `low-memory`) returns a typed `oom:` failure.
+  When fallback is not selected (for example on `low-memory` or when fallback is disabled), a
+  recognized OOM returns a typed `oom:` failure; an attempted fallback can still be `deferred`
+  (exit code 3) if free VRAM is below `low-memory`'s preflight threshold.
 - After a job, unload models with `/free` only if the queue is idle.
 
 ## Decision 6 — bundles

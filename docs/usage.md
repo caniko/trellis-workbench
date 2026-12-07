@@ -90,9 +90,11 @@ also defaults back to `--stage full` and can reuse image alpha even if the initi
 `--ignore-alpha`; pass `--no-oom-fallback` when those settings must be preserved. Passing
 `--no-oom-fallback` disables fallback for that submitted request; when following a saved job, the
 follower uses the `config.toml` loaded at startup (`no_oom_fallback = true`) and checks that config
-and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` at OOM time, overriding the saved request. Any recognized
-OOM without a retry (including on `low-memory` or when fallback is disabled) fails as typed `oom:`
-without lowering quality. Deployment adapters set the environment variable.
+and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` at OOM time, overriding the saved request. When fallback
+is not selected (for example on `low-memory` or when fallback is disabled), a recognized OOM fails
+as typed `oom:` without lowering quality; an attempted fallback can still exit 3 (`deferred`) if
+free VRAM is below `low-memory`'s preflight threshold. Deployment adapters set the environment
+variable.
 
 **`--profile`**
 
