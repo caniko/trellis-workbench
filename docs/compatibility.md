@@ -8,7 +8,7 @@ Untested cases are marked.
 | Component | Version |
 |---|---|
 | Host | atlas: AMD Radeon RX 7900 XTX (gfx1100, 24 GiB), 62 GiB RAM, Linux 7.2.8-cachyos-lto |
-| ComfyUI | 0.37.0 (nixpkgs, this flake's `comfyui-rocm`) |
+| ComfyUI | 0.37.0 (nixpkgs, the then-current `comfyui-rocm`) |
 | PyTorch | 2.14.1+rocm7.2, official pytorch.org wheels pinned in `nix/wheels/rocm.json` (torch `e378baf9…`, torchvision `dae5573b…`, torchaudio `239f01c8…`, triton-rocm 3.8.0 `bb278907…`) |
 | Python | 3.14.7 |
 | Models | Comfy-Org/TRELLIS.2 and Comfy-Org/BiRefNet (revisions and sha256s in `inventory.json`) |

@@ -23,18 +23,20 @@ nix flake check                                     # coverage checks + tests
 and enable it on the host: include `"dinov3"` in
 `canix.trellisWorkbench.acceptedLicenses` (Canix) or set
 `services.trellisWorkbench.acceptDinov3License = true` (standalone module). On
-hosts where the opt-in fetch units are configured (via Canix or
-`nixosModules.trellis-workbench` with a fetch provider enabled), start the
-manual fetch units (pinned repository, revision, size and sha256):
+hosts where a fetch provider consuming `services.modelFetch.jobs` is enabled
+(the standalone `nixosModules.trellis-workbench` supplies job specs via
+`services.modelFetch.jobs`, not systemd units), start the provider's generated
+manual fetch units (pinned repository, revision, size and sha256; on Canix
+hosts those units are):
 
 ```sh
 sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
 ```
 
 Everything after this runs offline. `services.trellisWorkbench.resolvedModelPins`
-is read-only data: on standalone NixOS hosts, configure a fetch provider and
-enable `modelFetch.enable`, or provision those pinned files under `modelsDir`
-yourself.
+is read-only data: on standalone NixOS hosts, enable `modelFetch.enable` with a
+fetch provider that consumes `services.modelFetch.jobs` and start its generated
+units, or provision those pinned files under `modelsDir` yourself.
 
 **GPU self-test with the service's torch:**
 
@@ -90,6 +92,10 @@ trellis-workbench bundle list
 trellis-workbench bundle inspect <bundle dir>   # verify checksums, print the manifest
 trellis-workbench bench --mode accessory --image ref.png --runs 3 --out bench.jsonl
 ```
+
+**`cancel` on a shared backend.** Cancelling a running job sends its prompt ID
+to `/interrupt`, but ComfyUI's prompt-ID check is not atomic: if the queue
+advances during cancellation, the next job can still be interrupted.
 
 **`submit` exit codes.** 3: deferred (insufficient free VRAM). 4: typed OOM (`detail` starts with
 `oom:`). 1: other failure.
