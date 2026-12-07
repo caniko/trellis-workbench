@@ -44,8 +44,9 @@ to publication or failure.
 | barrel (llama-swap held about 9 GB) | accessory | standard | 1406856676 | **out of memory** in shape decode; automatic retry | 326 s | not sampled |
 | barrel (automatic retry, separate job) | accessory | low-memory | 1406856676 | published | 509 s | not sampled |
 
-Cold and warm timing differ little (first full axe: 87 s, repeat: 82 s). The client calls `/free`
-after every job, so every job reloads the models from the page cache once read.
+Cold and warm timing differ little (first full axe: 87 s, repeat: 82 s). The client attempts
+`/free` after a job only when the queue is idle (and cleanup can fail), so a subsequent job may
+reload models from the OS page cache after a successful idle cleanup.
 
 ## Generation runs (murph, Arc A770, full stage)
 
@@ -81,7 +82,9 @@ Cause unknown; no repeat in two later runs or standalone sphere remesh (resoluti
 | barrel, A770 test ComfyUI | 66,050 | 99,996 | 11 | 0 | 0 | 47,923 |
 | barrel, A770 production | 68,024 | 99,998 | 8 | 0 | 0 | 28,956 |
 
-All bundles: `warning`, never `error`; within profile face budgets.
+All bundles: `warning`, never `error`; every measured full-stage `model.glb` export is within its
+profile face budget (the shape-only `high_detail.glb` source mesh is exempt from the decimation
+target).
 
 Cycles previews used the add-on import path (`blender_tools/render_preview.py`), except as noted.
 

@@ -6,7 +6,7 @@
 reference image (+ optional mask)
   → trellis-workbench CLI / Blender add-on helper   (client host, plain Python, no torch)
       HTTP + /ws, documented ComfyUI routes only
-  → ComfyUI 0.37.0 native TRELLIS.2 nodes          (GPU host: atlas ROCm, or murph XPU on demand)
+  → ComfyUI 0.44.0 native TRELLIS.2 nodes          (GPU host: ROCm, or XPU on demand)
   → artifacts fetched through /view, validated, published as an immutable bundle
   → Blender add-on imports a verified bundle into the open project; fitting/attachment operators
 ```
@@ -17,12 +17,14 @@ reference image (+ optional mask)
 | `trellis-workbench` CLI / `serve-addon` helper | journal, submission, reconciliation, cancellation, bundle staging and publication | load torch or models |
 | Blender add-on | main-thread scene changes via operators/timers | network, inference, background threads touching `bpy` |
 
-Processes exchange versioned JSON (`schema.py`), not pickled objects. SQLite records asset id,
-prompt id, request and events; only ComfyUI queues jobs.
+Add-on helper messages and bundle manifests use versioned JSON (`schema.py`), not pickled objects;
+the client talks to ComfyUI using ComfyUI's own JSON payloads and multipart uploads. SQLite records
+asset id, prompt id, request and events; only ComfyUI queues jobs.
 
 ## Decision 1 — one generation implementation: ComfyUI's native TRELLIS.2 nodes
 
-Native TRELLIS.2 landed on 2026-08-22 (PR #14718) and ships in nixpkgs' `comfyui` 0.37.0:
+Native TRELLIS.2 landed on 2026-08-22 (PR #14718) and first shipped in nixpkgs' `comfyui` 0.37.0
+(the current flake ships `comfyui` 0.44.0):
 `comfy/ldm/trellis2`, `comfy_extras/nodes_trellis2.py`, `nodes_mesh_postprocess.py`, `nodes_save_3d.py`.
 Plain PyTorch/SciPy handles sparse convolution (`flexgemm.py`, a `torch.searchsorted` hashmap),
 attention, voxel-to-mesh conversion, UV unwrapping and texture/normal/AO baking (UV-space
@@ -30,7 +32,7 @@ point-in-triangle rasterization and a torch BVH).
 
 - No native extensions to build: no HIP or SYCL ports of cumesh, flex_gemm, o_voxel, nvdiffrast or nvdiffrec.
 - Pure torch baking needs no OpenGL/EGL and avoids headless-GL failures and silent CPU rasterizer fallback.
-- AMD and Intel share the code path; only the torch build differs.
+- AMD and Intel share the generation code path, using different wheels and wrapper defaults.
 
 **Rejected:**
 - **visualbruno/ComfyUI-Trellis2, the Aero-Ex GGUF fork, egore's ROCm patches and toastmanAu's guide.**
@@ -43,7 +45,7 @@ point-in-triangle rasterization and a torch BVH).
 
 ## Decision 2 — Nix-native runtime on official prebuilt torch, never compiled
 
-Use nixpkgs' `comfyui` (0.37.0) as-is. Replace only torch's stack with official pytorch.org wheels
+Use nixpkgs' `comfyui` (currently 0.44.0) as-is. Replace only torch's stack with official pytorch.org wheels
 via `pythonPackagesExtensions` so nixpkgs' `torch.override` still composes.
 
 | Variant | Host | Wheels |
@@ -56,9 +58,9 @@ via `pythonPackagesExtensions` so nixpkgs' `torch.override` still composes.
   CUDA `torch-bin`. No compilation.
 - ROCm wheels bundle HIP/ROCm user space and use the host's `amdgpu` kernel driver.
 - XPU uses the host's Level Zero loader and kernel driver (`hardware.graphics`). The `comfyui-xpu`
-  wrapper pins `ZE_ENABLE_ALT_DRIVERS` and `OCL_ICD_FILENAMES` (OpenCL, needed by oneDNN) to its
-  own intel-compute-runtime. The host driver may need a newer libstdc++ than the environment loads,
-  leaving torch with 0 devices.
+  wrapper sets `ZE_ENABLE_ALT_DRIVERS` and `OCL_ICD_FILENAMES` (OpenCL, needed by oneDNN) defaults
+  via `--set-default` to point at its own intel-compute-runtime. The host driver may need a newer
+  libstdc++ than the environment loads, leaving torch with 0 devices.
 
 **Pinning**
 - **nix-cache-pin wheel-pins** turns `flake.nix`'s `cache-pin.wheel-pins` declarations into
@@ -116,30 +118,35 @@ The browser and CLI run the same API JSON; ComfyUI's frontend loads API-format w
 - The client chooses the UUID `prompt_id` (which ComfyUI accepts in `POST /prompt`) and journals it
   before submitting. After a lost response or dropped websocket, it reconciles via `/history/{id}`
   and `/queue`, never resubmits.
-- The sha256 fingerprint covers the bound workflow, canonical profile JSON (never its name),
-  loaded checkpoint revisions and sha256s (`src/trellis_workbench/model_lock.json`, copied from the
-  `inventory.json` model rows), effective OOM policy, backend ComfyUI and PyTorch versions, input
-  sha256s, parameters and seed. Changing a revision, profile value or fallback policy misses the
-  cache. An unpinned checkpoint name is an error.
+- The sha256 fingerprint covers the bound workflow, the profile name and a hash of its canonical
+  JSON, loaded checkpoint revisions and sha256s (`src/trellis_workbench/model_lock.json`, copied
+  from the `inventory.json` model rows), effective OOM policy, backend ComfyUI and PyTorch
+  versions, input sha256s, parameters and seed. Changing a revision, profile value or fallback
+  policy misses the cache. An unpinned checkpoint name is an error.
 - Reconcile matching in-flight jobs. Verify published bundles against their manifests before reuse;
   recompute missing or corrupt outputs.
 
 **Completion**
-- Completion requires `execution_success` and a history entry; a node `executed` event is not completion.
+- History determines success by either an `execution_success` message or a history entry with
+  `status_str == "success"` and `completed` true; a node-level `executed` event does not establish
+  completion.
 
 **Cancellation**
 - Remove pending prompts with `POST /queue {"delete": [id]}`.
-- ComfyUI 0.37 applies `POST /interrupt {"prompt_id": id}` only to the matching running prompt.
+- ComfyUI 0.37+ applies `POST /interrupt {"prompt_id": id}` only to the matching running prompt.
   Never use the global interrupt.
 
 **Memory**
 - Defer without submitting unless `/system_stats` reports at least `min_free_vram_gib` free for
   the profile. Never evict other apps.
-- By default, an out-of-memory failure retries once with the explicit `low-memory` profile
-  (int8_convrot, 1024/1024 textures, smaller face budget) and records the retry; a second OOM fails.
-- `--no-oom-fallback`, `no_oom_fallback = true`, or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` returns a
-  typed `oom:` failure instead of retrying at lower quality. At OOM time this overrides the saved
-  request, even for jobs reused in flight or resumed from the journal after the switch was set.
+- By default, a recognized out-of-memory failure on a profile other than `low-memory` retries once
+  with the explicit `low-memory` profile (int8_convrot, 1024/1024 textures, smaller face budget)
+  and records the retry; a second OOM fails. A backend crash without prompt history becomes `lost`
+  rather than retrying.
+- `--no-oom-fallback` disables fallback on the submitted request, while `no_oom_fallback = true`
+  and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` are also rechecked at OOM time when following or
+  resuming a saved job, overriding the saved request and returning a typed `oom:` failure for a
+  recognized OOM instead of retrying at lower quality.
 - After a job, unload models with `/free` only if the queue is idle.
 
 ## Decision 6 — bundles

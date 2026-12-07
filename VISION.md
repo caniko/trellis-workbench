@@ -16,8 +16,9 @@ of assuming a template.
 
 ## Principles
 
-- **One generation path.** AMD and Intel use ComfyUI's native TRELLIS.2 nodes
-  in plain PyTorch, not HIP/SYCL forks. Only the torch build differs.
+- **One generation path.** AMD and Intel share ComfyUI's native TRELLIS.2
+  generation code in plain PyTorch, not HIP/SYCL forks, using different PyTorch
+  wheels and wrapper defaults.
 - **Nix-native, no torch builds.** Use nixpkgs ComfyUI as-is and replace its
   torch stack through `pythonPackagesExtensions` with official pytorch.org
   wheels pinned per vendor.
@@ -28,8 +29,8 @@ of assuming a template.
   reconciliation, cancellation and publication, and never loads torch. The
   add-on changes scenes only on Blender's main thread and never uses the
   network.
-- **Versioned JSON at every boundary.** Cross-process messages use versioned
-  JSON schemas, never pickled objects.
+- **Versioned JSON for helper and bundle formats.** Add-on helper messages and
+  bundle manifests use versioned JSON schemas, never pickled objects.
 - **Measure on hardware.** `docs/compatibility.md` gives wall time and, where
   sampled, peak VRAM per reference on RX 7900 XTX and Arc A770, and marks unrun
   rows. Document limitations.

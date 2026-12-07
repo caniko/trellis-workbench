@@ -2,9 +2,10 @@
 
 ## Backend (GPU host, NixOS)
 
-Run ComfyUI 0.37's native TRELLIS.2 nodes on official PyTorch wheels; never compile torch.
+Run ComfyUI 0.44.0's native TRELLIS.2 nodes on official PyTorch wheels; never compile torch.
 In Canix, use `canix.trellisWorkbench` (`root/modules/services/trellis_workbench.nix`).
-Elsewhere, use the flake packages:
+Elsewhere on NixOS, use `nixosModules.trellis-workbench` (and `resolvedModelPins`) or the flake
+packages directly:
 - `packages.x86_64-linux.comfyui-rocm` for AMD.
 - `packages.x86_64-linux.comfyui-xpu` for Intel Arc.
 
@@ -17,14 +18,17 @@ nix run .#cache-pin-wheel-pins                      # rewrite nix/wheels/{rocm,x
 nix flake check                                     # coverage checks + tests
 ```
 
-**One-time, online model bootstrap.** Start the manual fetch units (pinned repository, revision,
-size and sha256):
+**One-time, online model bootstrap.** On hosts where the opt-in fetch units are configured (via
+Canix or `nixosModules.trellis-workbench` with a fetch provider enabled), start the manual fetch
+units (pinned repository, revision, size and sha256; DINOv3 is provisioned only when
+`acceptDinov3License = true`):
 
 ```sh
 sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
 ```
 
-Everything after this runs offline.
+Everything after this runs offline. For other NixOS hosts without those units, wire
+`nixosModules.trellis-workbench` and `resolvedModelPins` to provision the pinned checkpoints.
 
 **GPU self-test with the service's torch:**
 
@@ -32,20 +36,25 @@ Everything after this runs offline.
 sudo -u comfyui trellis-workbench-runtime-doctor
 ```
 
-Reports device nodes, ROCm/XPU torch build, GPU name and architecture, free VRAM, and GPU results
-for matmul and TRELLIS sparse primitives (`index_add`, SDPA).
+Reports device nodes, ROCm/XPU torch build, GPU name and vendor-specific details, free VRAM, and
+GPU results for matmul and TRELLIS sparse primitives (`index_add`, SDPA).
 
 **Exposure.** ComfyUI listens on `127.0.0.1:8188`. wg-home peers use `http://<host wg-home IP>:8190`:
 - atlas: `10.123.0.5:8190`, always on;
 - murph: `10.123.0.6:8190`, starts on the first request and stops after 20 idle minutes. The first
   request therefore waits for startup.
 
-ComfyUI's browser UI is at the same URL and accepts API-format files directly (load
-`src/trellis_workbench/workflows/trellis2.api.json` to run the shipped workflow).
+ComfyUI's browser UI is at the same URL and accepts API-format files directly: load
+`src/trellis_workbench/workflows/trellis2.api.json`, then choose or upload your image in
+**TW Reference** (the shipped file uses a placeholder filename, and CLI stage, profile and mask
+bindings are not applied by importing the JSON).
 
 ## Client CLI
 
 Home Manager's `programs.trellis-workbench` writes `~/.config/trellis-workbench/config.toml`.
+Before generating, accept the DINOv3 license, enable `acceptDinov3License` on the NixOS host, and
+set `license_profile = "mixed"` in the client config; otherwise `submit` refuses to generate under
+the default `strict-foss` profile.
 
 ```sh
 trellis-workbench doctor                    # config, backend GPU, node schema, models, all workflow combinations
@@ -67,10 +76,13 @@ trellis-workbench bench --mode accessory --image ref.png --runs 3 --out bench.js
 **`submit` exit codes.** 3: deferred (insufficient free VRAM). 4: typed OOM (`detail` starts with
 `oom:`). 1: other failure.
 
-**OOM behaviour.** By default, an out-of-memory failure retries once with the `low-memory` profile,
-recording the retry in the journal and bundle. Disable retries with `--no-oom-fallback`,
-`no_oom_fallback = true` in `config.toml`, or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1`. Any OOM then
-fails as typed `oom:` without lowering quality. Deployment adapters set the environment variable.
+**OOM behaviour.** By default, a recognized out-of-memory failure on a profile other than
+`low-memory` retries once with the `low-memory` profile, recording the retry in the journal and
+bundle (a backend crash without prompt history becomes `lost` rather than retrying). Passing
+`--no-oom-fallback` disables fallback for that submitted request; setting `no_oom_fallback = true`
+in `config.toml` or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` is also rechecked when following a saved
+job and overrides the saved request. When disabled, a recognized OOM fails as typed `oom:` without
+lowering quality. Deployment adapters set the environment variable.
 
 **`--profile`**
 
@@ -90,8 +102,8 @@ fails as typed `oom:` without lowering quality. Deployment adapters set the envi
 | `animal` | Remeshed |
 
 **Preprocessing**
-- The client uses `--mask` (white in the red channel marks the subject), else RGBA alpha,
-  else BiRefNet background removal.
+- An explicit `--mask` (white in the red channel marks the subject) wins; otherwise use non-opaque
+  alpha unless `--ignore-alpha` is set; otherwise use BiRefNet background removal.
 - The bundle stores the crop as `input/processed.png`.
 
 **Bundles** are written to `<asset_root>/<asset_id>/rNNNN/`:
@@ -129,9 +141,10 @@ is unreliable.
 
 **Generated garment**
 1. Import, set height, align with landmarks.
-2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy preserves
-   loose regions beyond *Fit distance*.
-3. *Transfer weights from body*, then *Check penetration (poses)*.
+2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy (`… Fitted`)
+   preserves loose regions beyond *Fit distance* but is not automatically selected.
+3. Deselect the original garment, select the body, and make the `… Fitted` copy active; then run
+   *Transfer weights from body* and *Check penetration (poses)*.
 
 **Status label.** `static` and `retopology-needed` reflect the operations performed. Only an artist
 sets `tw_deformation_validated` after checking deformation.
