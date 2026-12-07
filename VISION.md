@@ -36,9 +36,10 @@ of assuming a template.
   rows. Document limitations.
 - **Test without models or a GPU.** Use fake ComfyUI for unit and contract tests
   and headless Blender for acceptance tests. Report hardware runs separately.
-- **Track terms per artifact.** `inventory.json` covers code, add-on, models
-  and reference images. The DINOv3 encoder makes the default `strict-foss`
-  profile refuse generation.
+- **Track terms per artifact.** `docs/inventory.json` covers code, add-on,
+  runtime software and models; bundle manifests record `reference_rights` per
+  reference image. The DINOv3 encoder makes the default `strict-foss` profile
+  refuse generation.
 
 ## Scope
 
