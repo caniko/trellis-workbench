@@ -26,10 +26,13 @@ and enable it on the host: include `"dinov3"` in
 
 On Canix hosts (which disable `services.trellisWorkbench.modelFetch.enable` and
 pass `resolvedModelPins` to `services.infernix.modelFetch.jobs`), start the
-generated manual fetch units (pinned repository, revision, size and sha256):
+generated manual fetch units sequentially (pinned repository, revision, size
+and sha256; they share `modelsDir` under Infernix's nonblocking exclusive lock,
+so starting both together can fail one):
 
 ```sh
-sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
+sudo systemctl start model-fetch-trellis-birefnet \
+  && sudo systemctl start model-fetch-trellis2
 ```
 
 Everything after this runs offline. `services.trellisWorkbench.resolvedModelPins`
@@ -161,11 +164,14 @@ A revision is never overwritten; a new generation for the same `--asset-id` beco
 the helper reports progress. *Refresh* lists jobs and bundles.
 
 **Import.** Click a bundle or choose a folder to import it into a new collection
-`TW <name> <id> rNNNN`; nothing existing is replaced. Use *Set real-world height*; generated scale
-is unreliable.
+`TW <name> <id> rNNNN`; nothing existing is replaced. Import restores the
+previous active object, so select the newly imported mesh and make it active
+before running *Set real-world height* or *Align by landmarks* (otherwise those
+operators act on whichever scene object was previously active). Generated scale
+is unreliable, so run *Set real-world height* after activating the imported mesh.
 
 **Rigid accessory**
-1. Press *Add landmark pairs*, then place `TW_A1..3` on the accessory and `TW_T1..3` on the target.
+1. Make the newly imported accessory mesh active, press *Add landmark pairs*, then place `TW_A1..3` on the accessory and `TW_T1..3` on the target.
 2. *Align by landmarks*.
 3. Select target, then accessory. Set *Bone* (empty for object parenting), then *Attach*.
 
@@ -174,7 +180,7 @@ is unreliable.
 2. *Garment from selected body faces*. Adjust *Clearance* (Displace) and *Thickness* (Solidify).
 
 **Generated garment**
-1. Import, set height, align with landmarks.
+1. Import, make the newly imported garment mesh active, set height, and align with landmarks.
 2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy (`… Fitted`)
    preserves loose regions beyond *Fit distance* but is not automatically selected.
 3. Deselect the original garment, select the body, and make the `… Fitted` copy active; then run
