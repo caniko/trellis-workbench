@@ -18,10 +18,13 @@ nix run .#cache-pin-wheel-pins                      # rewrite nix/wheels/{rocm,x
 nix flake check                                     # coverage checks + tests
 ```
 
-**One-time, online model bootstrap.** On hosts where the opt-in fetch units are configured (via
-Canix or `nixosModules.trellis-workbench` with a fetch provider enabled), start the manual fetch
-units (pinned repository, revision, size and sha256; DINOv3 is provisioned only when
-`acceptDinov3License = true`):
+**One-time, online model bootstrap.** Before fetching DINOv3, accept its license
+and enable it on the host: include `"dinov3"` in
+`canix.trellisWorkbench.acceptedLicenses` (Canix) or set
+`services.trellisWorkbench.acceptDinov3License = true` (standalone module). On
+hosts where the opt-in fetch units are configured (via Canix or
+`nixosModules.trellis-workbench` with a fetch provider enabled), start the
+manual fetch units (pinned repository, revision, size and sha256):
 
 ```sh
 sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
@@ -52,9 +55,13 @@ bindings are not applied by importing the JSON).
 ## Client CLI
 
 Home Manager's `programs.trellis-workbench` writes `~/.config/trellis-workbench/config.toml`.
-Before generating, accept the DINOv3 license, enable `acceptDinov3License` on the NixOS host, and
-set `license_profile = "mixed"` in the client config; otherwise `submit` refuses to generate under
-the default `strict-foss` profile.
+Before generating, accept the DINOv3 license, enable it on the NixOS host
+(`canix.trellisWorkbench.acceptedLicenses` containing `"dinov3"` in Canix, or
+`services.trellisWorkbench.acceptDinov3License = true` in the standalone
+module), and configure the client with
+`programs.trellis-workbench.licenseProfile = "mixed"` (Home Manager) or
+`license_profile = "mixed"` in a manually managed `config.toml`; otherwise
+`submit` refuses to generate under the default `strict-foss` profile.
 
 ```sh
 trellis-workbench doctor                    # config, backend GPU, node schema, models, all workflow combinations
@@ -78,11 +85,14 @@ trellis-workbench bench --mode accessory --image ref.png --runs 3 --out bench.js
 
 **OOM behaviour.** By default, a recognized out-of-memory failure on a profile other than
 `low-memory` retries once with the `low-memory` profile, recording the retry in the journal and
-bundle (a backend crash without prompt history becomes `lost` rather than retrying). Passing
-`--no-oom-fallback` disables fallback for that submitted request; setting `no_oom_fallback = true`
-in `config.toml` or `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` is also rechecked when following a saved
-job and overrides the saved request. When disabled, a recognized OOM fails as typed `oom:` without
-lowering quality. Deployment adapters set the environment variable.
+bundle (a backend crash without prompt history becomes `lost` rather than retrying). The retry
+also defaults back to `--stage full` and can reuse image alpha even if the initial submission set
+`--ignore-alpha`; pass `--no-oom-fallback` when those settings must be preserved. Passing
+`--no-oom-fallback` disables fallback for that submitted request; when following a saved job, the
+follower uses the `config.toml` loaded at startup (`no_oom_fallback = true`) and checks that config
+and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` at OOM time, overriding the saved request. Any recognized
+OOM without a retry (including on `low-memory` or when fallback is disabled) fails as typed `oom:`
+without lowering quality. Deployment adapters set the environment variable.
 
 **`--profile`**
 

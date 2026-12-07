@@ -65,7 +65,7 @@ samples. Timing: job creation to publication or failure.
 `remesh_narrow_band_dc` aborted with `ScatterGatherKernels.cpp:233 Assertion idx_dim >= 0 && idx_dim < index_size_`.
 Cause unknown; no repeat in two later runs or standalone sphere remesh (resolutions 128 to 768).
 
-## Mesh statistics (exported `model.glb`, current validator)
+## Mesh statistics (`model.glb` unless noted)
 
 | Asset | Vertices | Faces | Parts | Open boundary loops | Non-manifold edges | Flipped UV faces |
 |---|---|---|---|---|---|---|
@@ -83,8 +83,7 @@ Cause unknown; no repeat in two later runs or standalone sphere remesh (resoluti
 | barrel, A770 production | 68,024 | 99,998 | 8 | 0 | 0 | 28,956 |
 
 All bundles: `warning`, never `error`; every measured full-stage `model.glb` export is within its
-profile face budget (the shape-only `high_detail.glb` source mesh is exempt from the decimation
-target).
+profile face budget (the `high_detail.glb` source mesh bypasses decimation and is exempt).
 
 Cycles previews used the add-on import path (`blender_tools/render_preview.py`), except as noted.
 

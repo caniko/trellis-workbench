@@ -110,7 +110,8 @@ Deliberate changes from the template:
 - Garments skip UDF remeshing (`mesh_source = "TW Decode Shape"`): unsigned distances would turn
   thin cloth into a two-layer shell.
 
-The browser and CLI run the same API JSON; ComfyUI's frontend loads API-format workflows directly.
+The browser imports the shipped API JSON as-is; the CLI binds request settings and prunes the graph
+to the selected stage before submitting.
 
 ## Decision 5 — jobs
 
@@ -127,8 +128,8 @@ The browser and CLI run the same API JSON; ComfyUI's frontend loads API-format w
   recompute missing or corrupt outputs.
 
 **Completion**
-- History determines success by either an `execution_success` message or a history entry with
-  `status_str == "success"` and `completed` true; a node-level `executed` event does not establish
+- The history entry must contain an `execution_success` message or report both
+  `status_str == "success"` and `completed: true`. A node-level `executed` event does not establish
   completion.
 
 **Cancellation**
@@ -141,12 +142,13 @@ The browser and CLI run the same API JSON; ComfyUI's frontend loads API-format w
   the profile. Never evict other apps.
 - By default, a recognized out-of-memory failure on a profile other than `low-memory` retries once
   with the explicit `low-memory` profile (int8_convrot, 1024/1024 textures, smaller face budget)
-  and records the retry; a second OOM fails. A backend crash without prompt history becomes `lost`
-  rather than retrying.
-- `--no-oom-fallback` disables fallback on the submitted request, while `no_oom_fallback = true`
-  and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` are also rechecked at OOM time when following or
-  resuming a saved job, overriding the saved request and returning a typed `oom:` failure for a
-  recognized OOM instead of retrying at lower quality.
+  and records the retry; a second OOM fails. The retry defaults back to the `full` stage and can
+  reuse image alpha despite `--ignore-alpha` (use `--no-oom-fallback` when those settings must be
+  preserved). A backend crash without prompt history becomes `lost` rather than retrying.
+- `--no-oom-fallback` disables fallback on the submitted request. When following or resuming a
+  saved job, the follower uses the config loaded at startup (`no_oom_fallback = true`) and checks
+  that config and `TRELLIS_WORKBENCH_NO_OOM_FALLBACK=1` at OOM time, overriding the saved request.
+  Any recognized OOM with no retry (including on `low-memory`) returns a typed `oom:` failure.
 - After a job, unload models with `/free` only if the queue is idle.
 
 ## Decision 6 — bundles
@@ -188,8 +190,9 @@ The browser and CLI run the same API JSON; ComfyUI's frontend loads API-format w
 - **Backend model identity is assumed.** The fingerprint carries revisions and sha256s from
   `model_lock.json`. ComfyUI exposes filenames (`/object_info` choices, `GET /models/{folder}`);
   `/view_metadata/{folder}` returns safetensors `__metadata__`, not a digest. A different file with
-  the same name goes undetected. Today, Canix's `root/modules/services/trellis_workbench.nix` pins
-  one HF revision and sha256 per file, matching `docs/inventory.json` and the runtime lock.
+  the same name goes undetected. Today, `nix/model-pins.nix` is the provisioning source of HF
+  revisions and sha256s, and Canix's `root/modules/services/trellis_workbench.nix` passes
+  `resolvedModelPins` to its fetch provider, matching `docs/inventory.json` and the runtime lock.
   `tests/unit/test_model_lock.py` checks both JSON files agree. The follow-up is one table for Nix
   fetches and the client.
 - **Backend config is not hashed.** The fingerprint covers ComfyUI and PyTorch versions, not launch
