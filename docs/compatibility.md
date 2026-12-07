@@ -97,7 +97,7 @@ Cycles previews used the add-on import path (`blender_tools/render_preview.py`),
 
 | Test | Result |
 |---|---|
-| Runtime doctor and `trellis-workbench doctor` (live `/object_info`) | both pass; all 24 stage/mode/profile combinations validate |
+| Runtime doctor and `trellis-workbench doctor` (live `/object_info`) | Runtime doctor: passed local GPU checks. `trellis-workbench doctor`: validated all 24 workflow combinations against live `/object_info`. |
 | Cancel a queued job | `dequeued`; only that prompt removed, running prompt continued |
 | Cancel the running job | `interrupted` within 3 s; backend stayed up, queue emptied |
 | Reconcile after backend crash or restart | mark `lost`; no resubmission |

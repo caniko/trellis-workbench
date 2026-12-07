@@ -85,7 +85,7 @@ trellis-workbench submit --mode human --image ref.png --mask ref_mask.png --prof
     --reference-rights "own photo"
 trellis-workbench status                    # recent jobs
 trellis-workbench status <job> --watch      # follow / reconcile one job
-trellis-workbench cancel <job>              # dequeue, or interrupt only if it is the running prompt
+trellis-workbench cancel <job>              # dequeue or request interruption by prompt ID
 trellis-workbench bundle list
 trellis-workbench bundle inspect <bundle dir>   # verify checksums, print the manifest
 trellis-workbench bench --mode accessory --image ref.png --runs 3 --out bench.jsonl

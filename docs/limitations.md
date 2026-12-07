@@ -39,7 +39,8 @@
 - Cloth simulation is not set up. Do it yourself if you need it.
 
 **Operations**
-- ComfyUI has no authentication. Anyone on wg-home can submit jobs, read outputs and see the queue.
+- ComfyUI has no authentication. Where the `wg-home` proxy is enabled, peers can submit jobs, read
+  outputs and see the queue. Atlas exposes its proxy on loopback only.
 - `/free` unloads all models in ComfyUI after a job, but only when its queue is idle. It also affects
   other users' cached models.
 - The VRAM preflight sees the backend's view (`/system_stats`). Other GPU users (llama-swap,

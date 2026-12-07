@@ -139,8 +139,10 @@ to the selected stage before submitting.
 
 **Cancellation**
 - Remove pending prompts with `POST /queue {"delete": [id]}`.
-- ComfyUI 0.37+ applies `POST /interrupt {"prompt_id": id}` only to the matching running prompt.
-  Never use the global interrupt.
+- Send `POST /interrupt {"prompt_id": id}` instead of a global interrupt. ComfyUI 0.37+ checks the
+  current prompt ID before setting its process-wide interrupt flag, but that check is not atomic:
+  if the running prompt changes between the queue snapshot and setting the flag, the next job can
+  still be interrupted.
 
 **Memory**
 - Defer without submitting unless `/system_stats` reports at least `min_free_vram_gib` free for
