@@ -180,9 +180,11 @@ is unreliable, so run *Set real-world height* after activating the imported mesh
 2. *Garment from selected body faces*. Adjust *Clearance* (Displace) and *Thickness* (Solidify).
 
 **Generated garment**
-1. Import, make the newly imported garment mesh active, set height, place landmarks, reselect the garment mesh as active, turn off *Allow uniform scale* if you want to preserve the assigned height, and run *Align by landmarks*.
+1. Import, make the newly imported garment mesh active, set height, place landmarks, reselect the garment mesh as active, turn off *Allow uniform scale* if you want to preserve the calibrated scale (alignment can still rotate the garment and change its measured world-Z height), and run *Align by landmarks*.
 2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy (`… Fitted`)
-   preserves loose regions beyond *Fit distance* but is not automatically selected.
+   preserves loose regions beyond *Fit distance* but is not automatically selected. *Fit distance*
+   is measured in the body mesh's local coordinates, so if the body has unapplied object scale the
+   cutoff does not match the same world-space distance.
 3. Deselect the original garment, select the body, and make the `… Fitted` copy active; then run
    *Transfer weights from body* and *Check penetration (poses)*. Skip *Check penetration (poses)*
    if any bone uses axis-angle rotation; the check does not restore those rotations.
