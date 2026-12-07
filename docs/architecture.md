@@ -23,7 +23,7 @@ asset id, prompt id, request and events; only ComfyUI queues jobs.
 
 ## Decision 1 — one generation implementation: ComfyUI's native TRELLIS.2 nodes
 
-Native TRELLIS.2 landed on 2026-08-22 (PR #14718) and first shipped in nixpkgs' `comfyui` 0.37.0
+Native TRELLIS.2 landed on 2026-08-22 (PR #14718) and was present by nixpkgs' `comfyui` 0.34.1
 (the current flake ships `comfyui` 0.44.0):
 `comfy/ldm/trellis2`, `comfy_extras/nodes_trellis2.py`, `nodes_mesh_postprocess.py`, `nodes_save_3d.py`.
 Plain PyTorch/SciPy handles sparse convolution (`flexgemm.py`, a `torch.searchsorted` hashmap),
