@@ -171,8 +171,8 @@ operators act on whichever scene object was previously active). Generated scale
 is unreliable, so run *Set real-world height* after activating the imported mesh.
 
 **Rigid accessory**
-1. Make the newly imported accessory mesh active, press *Add landmark pairs*, then place `TW_A1..3` on the accessory and `TW_T1..3` on the target.
-2. *Align by landmarks*.
+1. Press *Add landmark pairs*, then place `TW_A1..3` on the accessory and `TW_T1..3` on the target.
+2. Reselect the accessory mesh and make it active (placing empties can leave an empty active, which would move the empty instead of the mesh). Turn off *Allow uniform scale* (enabled by default) if you already calibrated real-world height and want to preserve that scale, then run *Align by landmarks*.
 3. Select target, then accessory. Set *Bone* (empty for object parenting), then *Attach*.
 
 **Garment from the body (preferred for animation)**
@@ -180,7 +180,7 @@ is unreliable, so run *Set real-world height* after activating the imported mesh
 2. *Garment from selected body faces*. Adjust *Clearance* (Displace) and *Thickness* (Solidify).
 
 **Generated garment**
-1. Import, make the newly imported garment mesh active, set height, and align with landmarks.
+1. Import, make the newly imported garment mesh active, set height, place landmarks, reselect the garment mesh as active, turn off *Allow uniform scale* if you want to preserve the assigned height, and run *Align by landmarks*.
 2. Select body, then garment, and *Fit generated garment*. The rest-pose fitted copy (`… Fitted`)
    preserves loose regions beyond *Fit distance* but is not automatically selected.
 3. Deselect the original garment, select the body, and make the `… Fitted` copy active; then run
