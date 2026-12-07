@@ -82,12 +82,17 @@ via `pythonPackagesExtensions` so nixpkgs' `torch.override` still composes.
 
 ## Decision 3 — exposure to wg-home, on demand where useful
 
-- `systemd-socket-proxyd` forwards the wg-home systemd socket (`<wgHomeIp>:8190`, `FreeBind=true`)
-  to ComfyUI, which listens only on `127.0.0.1:8188`. The firewall opens 8190 only on `wg-home`.
-- On murph (`onDemand`), the first connection starts ComfyUI. The proxy exits after the idle timeout
-  and `StopWhenUnneeded` then stops ComfyUI, which releases all VRAM on a desktop that is also used
-  for gaming.
-- ComfyUI has no authentication; trust is limited to wg-home members.
+- `systemd-socket-proxyd` forwards the configured proxy socket (`<wgHomeIp>:8190`
+  with `FreeBind=true` when the `wg-home` proxy is enabled, or `127.0.0.1:8190`
+  when loopback-only) to ComfyUI, which listens only on `127.0.0.1:8188`. The
+  firewall opens 8190 on `wg-home` only when the `wg-home` proxy is enabled.
+- In `onDemand` mode (used by Canix's Intel XPU desktop host with the `wg-home`
+  proxy and a 20-minute idle timeout, and by Canix's `atlas` host on loopback
+  `127.0.0.1:8190` with the `wg-home` proxy disabled and a 15-minute idle
+  timeout), the first connection starts ComfyUI. The proxy exits after the idle
+  timeout and `StopWhenUnneeded` then stops ComfyUI, which releases VRAM.
+- ComfyUI has no authentication; when the `wg-home` proxy is enabled, trust is
+  limited to `wg-home` members.
 
 **Rejected:**
 - **A thething Caddy `*.vpn` site.** It would add a relay hop per backend host for no gain over direct
@@ -164,7 +169,9 @@ to the selected stage before submitting.
 
 **Import**
 - Name the new import collection by asset id and revision. Store the id separately from display names.
-- Restore selection, active object, mode and active collection. On failure, remove every new datablock.
+- Restore selection, active object, active collection, and mesh Edit or armature
+  Pose mode (import from Object Mode otherwise). On failure, remove every new
+  datablock.
 - Only the glTF importer converts axes (+Y→+Z), as verified by an asymmetric fixture.
 - Update into new candidate collections, never replacing artist-edited objects.
 
@@ -184,8 +191,9 @@ to the selected stage before submitting.
   weights and report unweighted and cross-side vertices.
 
 **Diagnostics**
-- Count penetration across temporary inspection poses for diagnostics only. Restore the exact
-  original pose and action.
+- Count penetration across temporary inspection poses for diagnostics only.
+  Inspection restores the action, but does not restore axis-angle bone
+  rotations. Do not run it on rigs that use them.
 
 ## Known follow-ups
 

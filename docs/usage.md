@@ -4,8 +4,9 @@
 
 Run ComfyUI 0.44.0's native TRELLIS.2 nodes on official PyTorch wheels; never compile torch.
 In Canix, use `canix.trellisWorkbench` (`root/modules/services/trellis_workbench.nix`).
-Elsewhere on NixOS, use `nixosModules.trellis-workbench` (and `resolvedModelPins`) or the flake
-packages directly:
+Elsewhere on NixOS, import `nixosModules.trellis-workbench`, set
+`services.trellisWorkbench.enable = true` (and `gpuVendor = "xpu"` for Intel
+when it is not inferred), or use the flake packages directly:
 - `packages.x86_64-linux.comfyui-rocm` for AMD.
 - `packages.x86_64-linux.comfyui-xpu` for Intel Arc.
 
@@ -30,8 +31,10 @@ manual fetch units (pinned repository, revision, size and sha256):
 sudo systemctl start model-fetch-trellis-birefnet model-fetch-trellis2
 ```
 
-Everything after this runs offline. For other NixOS hosts without those units, wire
-`nixosModules.trellis-workbench` and `resolvedModelPins` to provision the pinned checkpoints.
+Everything after this runs offline. `services.trellisWorkbench.resolvedModelPins`
+is read-only data: on standalone NixOS hosts, configure a fetch provider and
+enable `modelFetch.enable`, or provision those pinned files under `modelsDir`
+yourself.
 
 **GPU self-test with the service's torch:**
 
@@ -42,10 +45,13 @@ sudo -u comfyui trellis-workbench-runtime-doctor
 Reports device nodes, ROCm/XPU torch build, GPU name and vendor-specific details, free VRAM, and
 GPU results for matmul and TRELLIS sparse primitives (`index_add`, SDPA).
 
-**Exposure.** ComfyUI listens on `127.0.0.1:8188`. wg-home peers use `http://<host wg-home IP>:8190`:
-- atlas: `10.123.0.5:8190`, always on;
-- murph: `10.123.0.6:8190`, starts on the first request and stops after 20 idle minutes. The first
-  request therefore waits for startup.
+**Exposure.** ComfyUI listens on `127.0.0.1:8188`. When the `wg-home` proxy is
+enabled, peers connect to `http://<host wg-home IP>:8190`:
+- Canix Intel XPU desktop host: `<host wg-home IP>:8190`, `wg-home` proxy
+  enabled, starts on the first request and stops after 20 idle minutes (the
+  first request waits for startup);
+- `atlas`: Canix disables the `wg-home` proxy and binds the on-demand proxy to
+  `127.0.0.1:8190` with a 15-minute idle timeout.
 
 ComfyUI's browser UI is at the same URL and accepts API-format files directly: load
 `src/trellis_workbench/workflows/trellis2.api.json`, then choose or upload your image in

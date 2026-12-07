@@ -72,7 +72,8 @@ Simit-generated CI runs grouped Nix checks and an Attic prebuild on trunk.
 ## Place in the fleet
 
 Canix consumes the repository as the `trellis-workbench` flake input and runs
-`canix.trellisWorkbench` on atlas (ROCm, always-on ComfyUI behind a wg-home
-socket) and murph (XPU, on-demand with a 20-minute idle exit); the
-`trellis-3d-asset` skill routes local GLB generation through those backends,
+`canix.trellisWorkbench` on `atlas` (ROCm, loopback `127.0.0.1:8190` on-demand
+with a 15-minute idle timeout and the `wg-home` proxy disabled) and on its
+Intel XPU desktop host (`wg-home` proxy on-demand with a 20-minute idle exit);
+the `trellis-3d-asset` skill routes local GLB generation through those backends,
 and the Paperclip graphics company owns the repository's work.
