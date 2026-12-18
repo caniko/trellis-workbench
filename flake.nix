@@ -6,6 +6,10 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Only for lib.mkAtticPush (CI publication to the canix Attic cache).
     harbor-rs = {
       url = "github:caniko/harbor-rs/a65fc1b30ae9cd9bce0eab45d9fcb1f0c4cc2d2a";
@@ -27,28 +31,13 @@
     self,
     nixpkgs,
     flake-parts,
+    treefmt-nix,
     harbor-rs,
     nix-cache-pin,
-  }: let
-    mkPkgs = system: let
-      pkgs = import nixpkgs {
-        inherit system;
-        overlays = [self.overlays.default];
-        # Only the Intel oneAPI runtime wheels inside the XPU torch are unfree (ISSL).
-        config.allowUnfreePredicate = p: p.passthru.unfreeRedistributable or false;
-      };
-    in {
-      inherit pkgs;
-      rocmPkgs = pkgs.extend self.overlays.rocm;
-      xpuPkgs = pkgs.extend self.overlays.xpu;
-    };
-  in
+  }:
     flake-parts.lib.mkFlake {inherit inputs;} {
       systems = ["x86_64-linux"];
-      imports = [
-        flake-parts.flakeModules.partitions
-        nix-cache-pin.flakeModules.default
-      ];
+      imports = [nix-cache-pin.flakeModules.default];
 
       # Official pytorch.org wheels; pure-Python dependencies come from nixpkgs.
       # Upgrade: `nix run .#cache-pin-wheel-pins -- --check-current`, then
@@ -111,71 +100,17 @@
         };
       };
 
-      partitions.dev = {
-        extraInputsFlake = ./dev;
-        module = {inputs, ...}: {
-          perSystem = {system, ...}: let
-            inherit (nixpkgs) lib;
-            p = mkPkgs system;
-            inherit (p) pkgs rocmPkgs xpuPkgs;
-            treefmt = inputs.treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix;
-          in {
-            checks = {
-              inherit (pkgs) trellis-workbench;
-              formatting = treefmt.config.build.check self;
-              lint = pkgs.runCommand "trellis-workbench-lint" {nativeBuildInputs = [pkgs.ruff];} ''
-                cd ${lib.cleanSource self}
-                ruff check --no-cache src tests blender_addon blender_tools
-                touch $out
-              '';
-              blender = pkgs.callPackage ./nix/blender-tests.nix {src = self;};
-              nixos-module-eval = import ./nix/nixos-module-tests.nix {
-                inherit lib nixpkgs pkgs self system;
-              };
-              # The prebuilt torch packages must really be the pinned GPU builds.
-              torch-wheels-are-pinned-variants = let
-                rocm = rocmPkgs.python3Packages.torch;
-                xpu = xpuPkgs.python3Packages.torch;
-              in
-                assert rocm.passthru.variant == "rocm" && lib.hasSuffix "+rocm7.2" rocm.version;
-                assert xpu.passthru.variant == "xpu" && lib.hasSuffix "+xpu" xpu.version;
-                assert rocmPkgs.comfyui.passthru.python.pkgs.torch.passthru.variant == "rocm";
-                  pkgs.emptyFile;
-              # The XPU wrapper must pin the flake's own Level Zero driver and OpenCL ICD (host
-              # driver ABI mismatch leaves torch with 0 devices / no oneDNN primitives).
-              comfyui-xpu-pins-level-zero-driver = pkgs.runCommand "comfyui-xpu-pins-level-zero-driver" {} ''
-                drv=${xpuPkgs.comfyui.passthru.xpuDriverEnv.ZE_ENABLE_ALT_DRIVERS}
-                icd=${xpuPkgs.comfyui.passthru.xpuDriverEnv.OCL_ICD_FILENAMES}
-                test -e "$drv"
-                test -e "$icd"
-                grep -aF "$drv" ${xpuPkgs.comfyui}/bin/comfyui | grep -aq ZE_ENABLE_ALT_DRIVERS
-                grep -aF "$icd" ${xpuPkgs.comfyui}/bin/comfyui | grep -aq OCL_ICD_FILENAMES
-                touch $out
-              '';
-            };
-
-            devShells.default = pkgs.mkShell {
-              packages = [
-                (pkgs.python3.withPackages (ps: ps.trellis-workbench.dependencies ++ [ps.pytest ps.aiohttp]))
-                pkgs.blender
-                pkgs.ruff
-                treefmt.config.build.wrapper
-              ];
-            };
-
-            formatter = treefmt.config.build.wrapper;
-          };
-        };
-      };
-      partitionedAttrs = {
-        devShells = "dev";
-        checks = "dev";
-        formatter = "dev";
-      };
-
       perSystem = {system, ...}: let
-        p = mkPkgs system;
-        inherit (p) pkgs rocmPkgs xpuPkgs;
+        inherit (nixpkgs) lib;
+        pkgs = import nixpkgs {
+          inherit system;
+          overlays = [self.overlays.default];
+          # Only the Intel oneAPI runtime wheels inside the XPU torch are unfree (ISSL).
+          config.allowUnfreePredicate = p: p.passthru.unfreeRedistributable or false;
+        };
+        rocmPkgs = pkgs.extend self.overlays.rocm;
+        xpuPkgs = pkgs.extend self.overlays.xpu;
+        treefmt = treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix;
       in {
         packages = {
           default = pkgs.trellis-workbench;
@@ -199,6 +134,51 @@
             };
           };
         };
+
+        checks = {
+          inherit (pkgs) trellis-workbench;
+          formatting = treefmt.config.build.check self;
+          lint = pkgs.runCommand "trellis-workbench-lint" {nativeBuildInputs = [pkgs.ruff];} ''
+            cd ${lib.cleanSource self}
+            ruff check --no-cache src tests blender_addon blender_tools
+            touch $out
+          '';
+          blender = pkgs.callPackage ./nix/blender-tests.nix {src = self;};
+          nixos-module-eval = import ./nix/nixos-module-tests.nix {
+            inherit lib nixpkgs pkgs self system;
+          };
+          # The prebuilt torch packages must really be the pinned GPU builds.
+          torch-wheels-are-pinned-variants = let
+            rocm = rocmPkgs.python3Packages.torch;
+            xpu = xpuPkgs.python3Packages.torch;
+          in
+            assert rocm.passthru.variant == "rocm" && lib.hasSuffix "+rocm7.2" rocm.version;
+            assert xpu.passthru.variant == "xpu" && lib.hasSuffix "+xpu" xpu.version;
+            assert rocmPkgs.comfyui.passthru.python.pkgs.torch.passthru.variant == "rocm";
+              pkgs.emptyFile;
+          # The XPU wrapper must pin the flake's own Level Zero driver and OpenCL ICD (host
+          # driver ABI mismatch leaves torch with 0 devices / no oneDNN primitives).
+          comfyui-xpu-pins-level-zero-driver = pkgs.runCommand "comfyui-xpu-pins-level-zero-driver" {} ''
+            drv=${xpuPkgs.comfyui.passthru.xpuDriverEnv.ZE_ENABLE_ALT_DRIVERS}
+            icd=${xpuPkgs.comfyui.passthru.xpuDriverEnv.OCL_ICD_FILENAMES}
+            test -e "$drv"
+            test -e "$icd"
+            grep -aF "$drv" ${xpuPkgs.comfyui}/bin/comfyui | grep -aq ZE_ENABLE_ALT_DRIVERS
+            grep -aF "$icd" ${xpuPkgs.comfyui}/bin/comfyui | grep -aq OCL_ICD_FILENAMES
+            touch $out
+          '';
+        };
+
+        devShells.default = pkgs.mkShell {
+          packages = [
+            (pkgs.python3.withPackages (ps: ps.trellis-workbench.dependencies ++ [ps.pytest ps.aiohttp]))
+            pkgs.blender
+            pkgs.ruff
+            treefmt.config.build.wrapper
+          ];
+        };
+
+        formatter = treefmt.config.build.wrapper;
       };
     };
 }
