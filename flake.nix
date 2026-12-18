@@ -12,15 +12,18 @@
     };
     # Only for lib.mkAtticPush (CI publication to the canix Attic cache).
     harbor-rs = {
-      url = "git+https://github.com/caniko/harbor-rs.git?ref=trunk";
+      url = "github:caniko/harbor-rs/a65fc1b30ae9cd9bce0eab45d9fcb1f0c4cc2d2a";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     # Wheel pins: prebuilt PyTorch ROCm/XPU wheels pinned to exact files and hashes.
     nix-cache-pin = {
       url = "github:caniko/nix-cache-pin/0.3.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
+      inputs.harbor-rs.follows = "harbor-rs";
     };
-    # ComfyUI >= 0.42 for native MOSS-Image (harbor-rs pins an older nixpkgs).
+    # ComfyUI >= 0.42 for native MOSS-Image.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
