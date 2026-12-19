@@ -41,7 +41,9 @@ rec {
       }
     ];
     dinov3File = dinov3.file;
-    filesFor = {acceptDinov3License ? false}:
+    filesFor = {
+      acceptDinov3License ? false,
+    }:
       (
         if acceptDinov3License
         then [dinov3.file]
