@@ -44,12 +44,13 @@
   cudaPackages ? null,
 }: let
   pins = lib.importJSON ./wheels/${variant}.json;
-  wheels = map (w:
-    fetchurl {
-      inherit (w) url sha256;
-      name = w.filename;
-    })
-  pins.wheels;
+  wheels =
+    map (w:
+      fetchurl {
+        inherit (w) url sha256;
+        name = w.filename;
+      })
+    pins.wheels;
   torchPin = lib.findFirst (w: w.pname == "torch") (throw "wheel pin ${variant} has no torch") pins.wheels;
   perVariant = {
     rocm = {
